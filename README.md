@@ -30,6 +30,17 @@ python genealogic.py          # writes docs/data.js
 python genealogic.py --open   # same, then opens the tree
 ```
 
+### A single file to share
+
+`docs/index.html` needs `docs/data.js` next to it. To get one HTML file that contains the data too (handy to send by email or put on a USB stick), run:
+
+```bash
+python genealogic.py --standalone               # writes docs/albero-completo.html
+python genealogic.py --standalone albero.html   # or choose the file name
+```
+
+This is a copy of `docs/index.html` with `data.js` embedded; the original two files are not changed. Run the command again after editing the workbook to refresh the copy.
+
 The script also prints warnings for inconsistent data (unknown ids, duplicated relations, generations that don't follow their parents, people not connected to anyone) and lists the people who start a separate branch because their parents are missing.
 
 ## Publishing

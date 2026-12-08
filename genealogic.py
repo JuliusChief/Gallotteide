@@ -7,6 +7,11 @@ the viewer in docs/index.html.
 Usage:
     python genealogic.py            # rebuild docs/data.js
     python genealogic.py --open     # rebuild and open the tree in the browser
+    python genealogic.py --standalone            # also write docs/albero-completo.html
+    python genealogic.py --standalone FILE.html  # same, to a file of your choice
+
+The standalone page is a copy of docs/index.html with the data embedded, so it
+works on its own (e.g. sent by email) without data.js next to it.
 """
 
 import argparse
@@ -20,6 +25,9 @@ from openpyxl import load_workbook
 ROOT = Path(__file__).resolve().parent
 EXCEL = ROOT / "Albero_Genealogico_Gallotta.xlsx"
 OUT = ROOT / "docs" / "data.js"
+VIEWER = ROOT / "docs" / "index.html"
+STANDALONE = ROOT / "docs" / "albero-completo.html"
+DATA_TAG = '<script src="data.js"></script>'
 
 
 def clean(value):
@@ -141,7 +149,25 @@ def unlinked_roots(persons, rels):
     return roots
 
 
-def build(open_browser=False):
+def write_standalone(target=STANDALONE):
+    """Write a copy of the viewer with data.js inlined, so it needs no other file."""
+    html = VIEWER.read_text(encoding="utf-8")
+    if DATA_TAG not in html:
+        raise SystemExit(f"Cannot find {DATA_TAG} in {VIEWER.name}")
+    # "</" inside a <script> could close it early; "<\/" is the same string in JavaScript.
+    data = OUT.read_text(encoding="utf-8").replace("</", "<\\/")
+    target = Path(target).resolve()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(html.replace(DATA_TAG, f"<script>\n{data}</script>", 1), encoding="utf-8")
+    try:
+        shown = target.relative_to(ROOT)
+    except ValueError:
+        shown = target
+    print(f"Wrote {shown}: standalone page with the data embedded")
+    return target
+
+
+def build(open_browser=False, standalone=None):
     persons, rels = load_data()
     warnings = check(persons, rels)
 
@@ -167,11 +193,24 @@ def build(open_browser=False):
     for w in warnings:
         print(f"Warning: {w}")
 
+    page = VIEWER
+    if standalone:
+        page = write_standalone(standalone)
+
     if open_browser:
-        webbrowser.open((ROOT / "docs" / "index.html").as_uri())
+        webbrowser.open(page.as_uri())
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--open", action="store_true", help="open the tree in the browser after building")
-    build(open_browser=parser.parse_args().open)
+    parser.add_argument(
+        "--standalone",
+        nargs="?",
+        const=STANDALONE,
+        metavar="FILE",
+        help="also write a single self-contained HTML file with the data embedded "
+        "(default: docs/albero-completo.html)",
+    )
+    args = parser.parse_args()
+    build(open_browser=args.open, standalone=args.standalone)
